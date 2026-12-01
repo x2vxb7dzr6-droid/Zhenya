@@ -29,10 +29,14 @@ button{font:inherit;border:0;border-radius:999px;cursor:pointer;font-size:18px;p
 .opt:hover{background:var(--accent);color:#fff}
 .hide{display:none}
 canvas{position:fixed;inset:0;pointer-events:none;z-index:5}
+input{font:inherit;font-size:18px;padding:10px 14px;border:2px solid var(--soft);border-radius:12px;background:#fff;color:var(--ink);width:100%;margin:6px 0;box-sizing:border-box}
+.mute{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:6;background:rgba(255,255,255,.25);color:#fff;border:0;border-radius:50%;width:42px;height:42px;font-size:20px;padding:0}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
+<audio id="song" src="song.mp3" loop preload="auto"></audio>
+<button class="mute hide" id="mute">♪</button>
 <div class="stage">
   <div id="s0" class="env"><div class="icon">💌</div><p>Тебе письмо. Открой&nbsp;меня</p></div>
 
@@ -58,10 +62,20 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:5}
     <div id="opts"></div>
   </div>
 
+  <div id="s3b" class="card hide">
+    <div class="big">📅</div>
+    <h1>Когда тебе удобно?</h1>
+    <input type="date" id="d">
+    <input type="time" id="t" value="18:00">
+    <p class="sub" id="err" style="margin:6px 0 12px;color:#c0153f"></p>
+    <button class="yes" id="ok">Готово</button>
+  </div>
+
   <div id="s4" class="card hide">
     <div class="big">💖</div>
     <h1 id="final"></h1>
     <p class="sub" id="finalsub"></p>
+    <button class="yes" id="send">Отправить мне ответ</button>
   </div>
 </div>
 
@@ -70,12 +84,13 @@ canvas{position:fixed;inset:0;pointer-events:none;z-index:5}
 const CONFIG = {
   herName: "Женечка",
   myName: "Твой Гоша",
+  phone: "", // например "+79991234567": тогда ответ уйдёт SMS/iMessage тебе
   options: ["🌲 Прогулка по парку", "🍽️ Ресторан", "🛍️ Шоппинг"]
 };
 // ==================================
 
 const $ = id => document.getElementById(id);
-const show = id => { ["s0","s1","s2","s3","s4"].forEach(s => $(s).classList.add("hide")); $(id).classList.remove("hide"); };
+const show = id => { ["s0","s1","s2","s3","s3b","s4"].forEach(s => $(s).classList.add("hide")); $(id).classList.remove("hide"); };
 $("hello").textContent = "Привет, " + CONFIG.herName + "!";
 
 // летающие сердечки
@@ -90,7 +105,17 @@ setInterval(() => {
   setTimeout(() => h.remove(), 10000);
 }, 450);
 
-$("s0").onclick = () => show("s1");
+const song = $("song"), muteBtn = $("mute");
+song.volume = 0.7;
+song.addEventListener("error", () => muteBtn.classList.add("hide"));
+muteBtn.onclick = () => {
+  if (song.paused) { song.play().catch(()=>{}); muteBtn.textContent = "\u266a"; }
+  else { song.pause(); muteBtn.textContent = "\u00d7"; }
+};
+$("s0").onclick = () => {
+  show("s1");
+  song.play().then(() => muteBtn.classList.remove("hide")).catch(()=>{});
+};
 $("next").onclick = () => show("s2");
 
 // убегающая кнопка «Нет»
@@ -126,12 +151,30 @@ yes.onclick = () => {
   confetti();
 };
 
-function finish(choice){
+let place = "", lastMsg = "";
+const now = new Date();
+$("d").min = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,"0") + "-" + String(now.getDate()).padStart(2,"0");
+
+function finish(choice){ place = choice; show("s3b"); }
+
+$("ok").onclick = () => {
+  const d = $("d").value, t = $("t").value;
+  if (!d || !t) { $("err").textContent = "Выбери дату и время"; return; }
+  const when = new Date(d + "T00:00:00").toLocaleDateString("ru-RU", {weekday:"long", day:"numeric", month:"long"});
+  lastMsg = CONFIG.herName + " выбрала: " + place + ", " + when + " в " + t + " \u2764";
   show("s4");
-  $("final").textContent = "Договорились! " + choice;
-  $("finalsub").textContent = "Я напишу тебе, чтобы договориться о времени. До встречи! — " + CONFIG.myName;
+  $("final").textContent = "Договорились!";
+  $("finalsub").textContent = place + "\n" + when + ", " + t + "\nНажми кнопку, чтобы я узнал, что ты выбрала. " + CONFIG.myName;
+  $("finalsub").style.whiteSpace = "pre-line";
   confetti();
-}
+};
+
+$("send").onclick = async () => {
+  if (CONFIG.phone) { location.href = "sms:" + CONFIG.phone + "?&body=" + encodeURIComponent(lastMsg); return; }
+  if (navigator.share) { try { await navigator.share({text: lastMsg}); return; } catch(e) {} }
+  try { await navigator.clipboard.writeText(lastMsg); $("finalsub").textContent = "Скопировано! Вставь это в чат со мной и отправь."; }
+  catch(e) { $("finalsub").textContent = lastMsg; }
+};
 
 // конфетти
 function confetti(){
