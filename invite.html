@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Тебе письмо 💌</title>
+<style>
+:root{--bg1:#5a0f26;--bg2:#b3365a;--card:#fff5f7;--ink:#4a1020;--accent:#e0245e;--soft:#ffd3e0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(160deg,var(--bg1),var(--bg2));font-family:Georgia,"Times New Roman",serif;color:var(--ink);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.heart{position:fixed;bottom:-40px;font-size:22px;opacity:.5;animation:up linear forwards;pointer-events:none}
+@keyframes up{to{transform:translateY(-110vh) rotate(30deg);opacity:0}}
+.stage{width:min(92vw,420px);text-align:center;position:relative;z-index:2}
+.env{cursor:pointer;animation:float 2.5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px)}}
+.env .icon{font-size:110px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.35))}
+.env p{color:#fff;font-size:20px;margin:8px 0 0}
+.card{background:var(--card);border-radius:22px;padding:28px 22px;box-shadow:0 20px 50px rgba(0,0,0,.4);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6) rotate(-4deg);opacity:0}}
+h1{font-size:26px;margin:0 0 10px;line-height:1.25}
+.sub{font-size:17px;margin:0 0 22px;opacity:.8}
+.big{font-size:64px;margin-bottom:6px}
+.row{position:relative;height:130px}
+button{font:inherit;border:0;border-radius:999px;cursor:pointer;font-size:18px;padding:12px 26px}
+.yes{background:var(--accent);color:#fff;box-shadow:0 6px 18px rgba(224,36,94,.45);transition:transform .15s}
+.no{background:#e9d6dc;color:var(--ink);position:absolute}
+.opt{display:block;width:100%;margin:10px 0;background:var(--soft);color:var(--ink)}
+.opt:hover{background:var(--accent);color:#fff}
+.hide{display:none}
+canvas{position:fixed;inset:0;pointer-events:none;z-index:5}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="stage">
+  <div id="s0" class="env"><div class="icon">💌</div><p>Тебе письмо. Открой&nbsp;меня</p></div>
+
+  <div id="s1" class="card hide">
+    <div class="big">🌹</div>
+    <h1 id="hello"></h1>
+    <p class="sub">Я давно хотел тебе кое-что сказать…</p>
+    <button class="yes" id="next">Что же?</button>
+  </div>
+
+  <div id="s2" class="card hide">
+    <div class="big">🥺</div>
+    <h1>Пойдёшь со мной на свидание?</h1>
+    <div class="row">
+      <button class="yes" id="yes" style="position:absolute;left:12%;top:10px">Да!</button>
+      <button class="no" id="no" style="right:12%;top:10px">Нет</button>
+    </div>
+  </div>
+
+  <div id="s3" class="card hide">
+    <div class="big">✨</div>
+    <h1>Ура! Тогда выбирай, куда пойдём:</h1>
+    <div id="opts"></div>
+  </div>
+
+  <div id="s4" class="card hide">
+    <div class="big">💖</div>
+    <h1 id="final"></h1>
+    <p class="sub" id="finalsub"></p>
+  </div>
+</div>
+
+<script>
+// ===== ЗДЕСЬ МЕНЯЕШЬ ПОД СЕБЯ =====
+const CONFIG = {
+  herName: "Женечка",
+  myName: "Твой Гоша",
+  options: ["🌲 Прогулка по парку", "🍽️ Ресторан", "🛍️ Шоппинг"]
+};
+// ==================================
+
+const $ = id => document.getElementById(id);
+const show = id => { ["s0","s1","s2","s3","s4"].forEach(s => $(s).classList.add("hide")); $(id).classList.remove("hide"); };
+$("hello").textContent = "Привет, " + CONFIG.herName + "!";
+
+// летающие сердечки
+setInterval(() => {
+  const h = document.createElement("div");
+  h.className = "heart";
+  h.textContent = ["💗","💖","💕","❤️"][Math.random()*4|0];
+  h.style.left = Math.random()*100 + "vw";
+  h.style.fontSize = (16 + Math.random()*24) + "px";
+  h.style.animationDuration = (5 + Math.random()*5) + "s";
+  document.body.appendChild(h);
+  setTimeout(() => h.remove(), 10000);
+}, 450);
+
+$("s0").onclick = () => show("s1");
+$("next").onclick = () => show("s2");
+
+// убегающая кнопка «Нет»
+const no = $("no"), yes = $("yes"), row = document.querySelector(".row");
+let scale = 1;
+const noTexts = ["Нет", "Ты уверена?", "Подумай ещё 🥺", "Ну пожалуйста", "Не получится 😏"];
+let tries = 0;
+function run(e){
+  if (e) e.preventDefault();
+  const r = row.getBoundingClientRect();
+  const x = Math.random() * (r.width - no.offsetWidth);
+  const y = Math.random() * (r.height - no.offsetHeight);
+  no.style.right = "auto";
+  no.style.left = x + "px";
+  no.style.top = y + "px";
+  tries++;
+  no.textContent = noTexts[Math.min(tries, noTexts.length - 1)];
+  scale = Math.min(scale + 0.12, 1.8);
+  yes.style.transform = "scale(" + scale + ")";
+}
+no.addEventListener("mouseenter", run);
+no.addEventListener("touchstart", run, {passive:false});
+no.addEventListener("click", run);
+
+yes.onclick = () => {
+  show("s3");
+  CONFIG.options.forEach(t => {
+    const b = document.createElement("button");
+    b.className = "opt"; b.textContent = t;
+    b.onclick = () => finish(t);
+    $("opts").appendChild(b);
+  });
+  confetti();
+};
+
+function finish(choice){
+  show("s4");
+  $("final").textContent = "Договорились! " + choice;
+  $("finalsub").textContent = "Я напишу тебе, чтобы договориться о времени. До встречи! — " + CONFIG.myName;
+  confetti();
+}
+
+// конфетти
+function confetti(){
+  const cv = $("cv"), c = cv.getContext("2d");
+  cv.width = innerWidth; cv.height = innerHeight;
+  const ps = Array.from({length:140}, () => ({
+    x: Math.random()*cv.width, y: -20 - Math.random()*cv.height*.5,
+    vx: (Math.random()-.5)*3, vy: 2 + Math.random()*4,
+    s: 5 + Math.random()*7, col: ["#ff3d7f","#ffd166","#fff","#ff8fab","#c77dff"][Math.random()*5|0]
+  }));
+  let f = 0;
+  (function tick(){
+    c.clearRect(0,0,cv.width,cv.height);
+    ps.forEach(p => { p.x += p.vx; p.y += p.vy; c.fillStyle = p.col; c.fillRect(p.x,p.y,p.s,p.s*.6); });
+    if (++f < 220) requestAnimationFrame(tick); else c.clearRect(0,0,cv.width,cv.height);
+  })();
+}
+</script>
+</body>
+</html>
